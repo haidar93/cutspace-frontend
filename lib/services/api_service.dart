@@ -4,7 +4,6 @@ import 'package:http/http.dart' as http;
 class ApiService {
   static const String baseUrl = 'http://localhost:3000/api'; 
 
-  // Fungsi untuk Register
   static Future<Map<String, dynamic>> register({
     required String name,
     required String email,
@@ -29,7 +28,7 @@ class ApiService {
     }
   }
 
-  // Fungsi untuk Login
+  // 2. Fungsi untuk Login
   static Future<Map<String, dynamic>> login({
     required String email,
     required String password,
@@ -47,6 +46,79 @@ class ApiService {
       return jsonDecode(response.body);
     } catch (e) {
       return {'message': 'Terjadi kesalahan koneksi: $e'};
+    }
+  }
+
+  static Future<List<dynamic>> getServices() async {
+    try {
+      final response = await http.get(Uri.parse('$baseUrl/services?active=true'));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data['data'];
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  static Future<List<dynamic>> getBarbers() async {
+    try {
+      final response = await http.get(Uri.parse('$baseUrl/barbers'));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data['data'];
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  static Future<Map<String, dynamic>> createBooking({
+    required String token,
+    required int barberId,
+    required int serviceId,
+    required String bookingDate,
+    required String paymentMethod,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/bookings'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token', 
+        },
+        body: jsonEncode({
+          'barberId': barberId,
+          'serviceId': serviceId,
+          'bookingDate': bookingDate,
+          'paymentMethod': paymentMethod,
+        }),
+      );
+
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'message': 'Terjadi kesalahan koneksi: $e'};
+    }
+  }
+
+  static Future<List<dynamic>> getMyBookings({required String token}) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/bookings/my-bookings'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data['data'];
+      }
+      return [];
+    } catch (e) {
+      return [];
     }
   }
 }

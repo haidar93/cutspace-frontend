@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'register_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/api_service.dart';
-import '../customer/home_screen.dart';
+import '../admin/admin_home_screen.dart';
+import '../barber/barber_home_screen.dart';
+import '../customer/customer_main_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -147,10 +149,21 @@ class _LoginScreenState extends State<LoginScreen> {
                             await prefs.setString('role', response['user']['role']);
 
                             if (mounted) {
-                              // Sementara arahkan ke HomeScreen
+                              // LOGIKA NAVIGASI BERDASARKAN ROLE
+                              final role = response['user']['role'];
+                              
+                              Widget destination;
+                              if (role == 'admin') {
+                                destination = const AdminHomeScreen();
+                              } else if (role == 'barber') {
+                                destination = const BarberHomeScreen();
+                              } else {
+                                  destination = const CustomerMainScreen(); 
+                                }
+
                               Navigator.pushReplacement(
                                 context,
-                                MaterialPageRoute(builder: (context) => const HomeScreen()),
+                                MaterialPageRoute(builder: (context) => destination),
                               );
                             }
                           } else {
