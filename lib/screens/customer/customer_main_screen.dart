@@ -14,7 +14,6 @@ class CustomerMainScreen extends StatefulWidget {
 class _CustomerMainScreenState extends State<CustomerMainScreen> {
   int _currentIndex = 0;
 
-  // List halaman yang akan ditampilkan berdasarkan tab
   final List<Widget> _screens = [
     const CustomerHomeScreen(),  
     const BookingHistoryScreen(),

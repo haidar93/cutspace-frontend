@@ -28,7 +28,6 @@ class ApiService {
     }
   }
 
-  // 2. Fungsi untuk Login
   static Future<Map<String, dynamic>> login({
     required String email,
     required String password,
@@ -54,7 +53,7 @@ class ApiService {
       final response = await http.get(Uri.parse('$baseUrl/services?active=true'));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return data['data'];
+        return data['data'] ?? [];
       }
       return [];
     } catch (e) {
@@ -67,7 +66,7 @@ class ApiService {
       final response = await http.get(Uri.parse('$baseUrl/barbers'));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return data['data'];
+        return data['data'] ?? [];
       }
       return [];
     } catch (e) {
@@ -114,11 +113,78 @@ class ApiService {
       );
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return data['data'];
+        return data['data'] ?? [];
       }
       return [];
     } catch (e) {
       return [];
+    }
+  }
+
+  static Future<List<dynamic>> getAllBookings({required String token}) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/bookings'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data['data'] ?? [];
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  static Future<Map<String, dynamic>> updateBookingStatus({
+    required String token,
+    required int bookingId,
+    required String status,
+  }) async {
+    try {
+      final response = await http.patch(
+        Uri.parse('$baseUrl/bookings/$bookingId/status'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({'status': status}),
+      );
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'message': 'Terjadi kesalahan koneksi: $e'};
+    }
+  }
+
+    // 9. Tambah Layanan (Admin)
+  static Future<Map<String, dynamic>> createService({
+    required String token,
+    required String name,
+    required int price,
+    required int duration,
+    String? description,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/services'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'name': name,
+          'price': price,
+          'duration': duration,
+          'description': description,
+        }),
+      );
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'message': 'Terjadi kesalahan koneksi: $e'};
     }
   }
 }
