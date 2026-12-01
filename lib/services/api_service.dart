@@ -187,4 +187,45 @@ class ApiService {
       return {'message': 'Terjadi kesalahan koneksi: $e'};
     }
   }
+
+    // 10. Ambil Jadwal Barber
+  static Future<List<dynamic>> getMySchedule({required String token}) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/bookings/my-schedule'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data['data'] ?? [];
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // 11. Update Status Pengerjaan (Barber)
+  static Future<Map<String, dynamic>> updateJobStatus({
+    required String token,
+    required int bookingId,
+    required String status,
+  }) async {
+    try {
+      final response = await http.patch(
+        Uri.parse('$baseUrl/bookings/$bookingId/job-status'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({'status': status}),
+      );
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'message': 'Terjadi kesalahan koneksi: $e'};
+    }
+  }
 }
