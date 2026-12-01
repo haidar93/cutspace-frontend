@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
   static const String baseUrl = 'http://localhost:3000/api'; 
@@ -227,5 +228,27 @@ class ApiService {
     } catch (e) {
       return {'message': 'Terjadi kesalahan koneksi: $e'};
     }
+  }
+
+    // 12. Ambil Profil (Me)
+  static Future<Map<String, dynamic>> getMe({required String token}) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/auth/me'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'message': 'Terjadi kesalahan koneksi: $e'};
+    }
+  }
+
+  // 13. Logout (Hapus Token Lokal)
+  static Future<void> logout() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
   }
 }

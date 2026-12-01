@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'home_screen.dart';
 import 'services_screen.dart';
-import 'profile_screen.dart';
 import 'booking_history_screen.dart';
+import '../profile_screen.dart'; 
 
 class CustomerMainScreen extends StatefulWidget {
   const CustomerMainScreen({super.key});
@@ -18,13 +18,13 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
     const CustomerHomeScreen(),  
     const BookingHistoryScreen(),
     const ServicesScreen(),      
-    const ProfileScreen(),       
+    const ProfileScreen(), 
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F1E8), // Warna Cream
+      backgroundColor: const Color(0xFFF7F1E8), 
       body: _screens[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,

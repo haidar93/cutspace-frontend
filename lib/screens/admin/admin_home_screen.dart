@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'admin_booking_screen.dart';
 import 'admin_service_screen.dart'; 
+import '../profile_screen.dart'; 
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -15,8 +16,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   final List<Widget> _screens = [
     const Center(child: Text('Dashboard Admin (Coming Soon)', style: TextStyle(fontSize: 20))),
     const AdminBookingScreen(),
-    const AdminServiceScreen(), // <-- GANTI BAGIAN INI
-    const Center(child: Text('Admin Profile (Coming Soon)')),
+    const AdminServiceScreen(),
+    const ProfileScreen(),
   ];
 
   @override
