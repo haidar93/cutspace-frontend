@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'admin_booking_screen.dart';
 import 'admin_service_screen.dart'; 
+import 'admin_dashboard_screen.dart';
 import '../profile_screen.dart'; 
 
 class AdminHomeScreen extends StatefulWidget {
@@ -14,7 +15,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   int _currentIndex = 0;
 
   final List<Widget> _screens = [
-    const Center(child: Text('Dashboard Admin (Coming Soon)', style: TextStyle(fontSize: 20))),
+    const AdminDashboardScreen(),
     const AdminBookingScreen(),
     const AdminServiceScreen(),
     const ProfileScreen(),
