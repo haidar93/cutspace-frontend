@@ -1,6 +1,46 @@
 import 'package:flutter/material.dart';
-import '../../services/api_service.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../services/api_service.dart';
+
+/// ─────────────────────────────────────────────
+///  CUTSPACE · Booking Screen
+///  Warm Minimalist + Dark Premium
+/// ─────────────────────────────────────────────
+class _C {
+  static const cream = Color(0xFFF7F1E8);
+  static const ink = Color(0xFF241A14);
+  static const beige = Color(0xFFE9DED0);
+  static const paper = Color(0xFFFFFCF7);
+  static const mocha = Color(0xFF6D4C41);
+  static const muted = Color(0xFF9A8F85);
+  static const shadow = Color(0x14241A14);
+}
+
+TextStyle _t(
+  double size,
+  FontWeight weight, {
+  Color color = _C.ink,
+  double? height,
+  double? letterSpacing,
+}) {
+  return GoogleFonts.plusJakartaSans(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    height: height,
+    letterSpacing: letterSpacing,
+  );
+}
+
+const List<BoxShadow> _softShadow = [
+  BoxShadow(color: _C.shadow, blurRadius: 28, offset: Offset(0, 10)),
+];
+
+const List<BoxShadow> _darkShadow = [
+  BoxShadow(color: Color(0x40241A14), blurRadius: 24, offset: Offset(0, 10)),
+];
 
 class BookingScreen extends StatefulWidget {
   final Map<String, dynamic> service;
@@ -15,7 +55,7 @@ class _BookingScreenState extends State<BookingScreen> {
   int? _selectedBarberId;
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
-  String _paymentMethod = 'cash'; 
+  String _paymentMethod = 'cash';
   bool _isLoading = false;
 
   late Future<List<dynamic>> _barbersFuture;
@@ -26,6 +66,21 @@ class _BookingScreenState extends State<BookingScreen> {
     _barbersFuture = ApiService.getBarbers();
   }
 
+  // ───────────── Logic ─────────────
+
+  /// Ambil ID barber dari data API secara aman.
+  /// Mengembalikan null kalau tidak ada ID yang valid (tidak pernah memaksa angka).
+  int? _barberUserId(dynamic barber) {
+    if (barber is! Map) return null;
+    final user = barber['user'];
+    final raw = barber['userId'] ??
+        barber['user_id'] ??
+        (user is Map ? user['id'] : null) ??
+        barber['id'];
+    if (raw == null) return null;
+    return int.tryParse(raw.toString());
+  }
+
   Future<void> _pickDate() async {
     FocusScope.of(context).unfocus();
     final picked = await showDatePicker(
@@ -34,6 +89,7 @@ class _BookingScreenState extends State<BookingScreen> {
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 30)),
     );
+    if (!mounted) return;
     if (picked != null) {
       setState(() {
         _selectedDate = picked;
@@ -47,6 +103,7 @@ class _BookingScreenState extends State<BookingScreen> {
       context: context,
       initialTime: TimeOfDay.now(),
     );
+    if (!mounted) return;
     if (picked != null) {
       setState(() {
         _selectedTime = picked;
@@ -54,19 +111,38 @@ class _BookingScreenState extends State<BookingScreen> {
     }
   }
 
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
+  }
+
   Future<void> _submitBooking() async {
-    // Paksa tutup semua input/dropdown
+    if (_isLoading) return;
+
+    // 1. Lepas fokus, lalu tunggu frame selesai supaya semua setState
+    //    dari tap/picker sudah ter-render sebelum state dibaca.
     FocusScope.of(context).unfocus();
-    await Future.delayed(const Duration(milliseconds: 150)); // Jeda 150ms
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
 
-    final barberId = _selectedBarberId;
-    final date = _selectedDate;
-    final time = _selectedTime;
+    // 2. Salin state ke variabel lokal (snapshot) sekali saja.
+    final int? barberId = _selectedBarberId;
+    final DateTime? date = _selectedDate;
+    final TimeOfDay? time = _selectedTime;
 
-    if (barberId == null || date == null || time == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Silakan pilih Barber, Tanggal, dan Jam terlebih dahulu!')),
-      );
+    // 3. Validasi ketat: TIDAK ada fallback yang memaksa nilai.
+    if (barberId == null) {
+      _showError('Silakan pilih Barber terlebih dahulu!');
+      return;
+    }
+    if (date == null) {
+      _showError('Silakan pilih Tanggal terlebih dahulu!');
+      return;
+    }
+    if (time == null) {
+      _showError('Silakan pilih Jam terlebih dahulu!');
       return;
     }
 
@@ -85,35 +161,35 @@ class _BookingScreenState extends State<BookingScreen> {
 
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('token');
+      if (token == null || token.isEmpty) {
+        _showError('Sesi login berakhir. Silakan login ulang.');
+        return;
+      }
 
       final response = await ApiService.createBooking(
-        token: token!,
+        token: token,
         barberId: barberId,
         serviceId: widget.service['id'],
-        bookingDate: dateTime.toIso8601String(),
+        bookingDate: dateTime.toUtc().toIso8601String(),
         paymentMethod: _paymentMethod,
       );
 
       if (response['message'] == 'Booking berhasil dibuat, menunggu konfirmasi Admin') {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Booking Berhasil! Menunggu konfirmasi Admin.')),
+            const SnackBar(
+              content: Text('Booking Berhasil! Menunggu konfirmasi Admin.'),
+              backgroundColor: Colors.green,
+            ),
           );
-          Navigator.pop(context); 
+          Navigator.pop(context);
         }
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(response['message'] ?? 'Booking gagal')),
-          );
-        }
+            } else {
+        // TAMPILKAN ERROR DETAIL DARI BACKEND
+        _showError('${response['message'] ?? 'Booking gagal'}\nDetail: $response');
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
-      }
+      _showError('Error: $e');
     } finally {
       if (mounted) {
         setState(() {
@@ -123,232 +199,487 @@ class _BookingScreenState extends State<BookingScreen> {
     }
   }
 
+  // ───────────── Helpers ─────────────
+
+  String _formatPrice(dynamic value) {
+    final n = num.tryParse(value.toString());
+    if (n == null) return value.toString();
+    final s = n.round().toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
+      buf.write(s[i]);
+    }
+    return buf.toString();
+  }
+
+  // ───────────── UI ─────────────
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F1E8),
+      backgroundColor: _C.cream,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Color(0xFF241A14)),
-        title: const Text('Detail Booking', style: TextStyle(color: Color(0xFF241A14), fontWeight: FontWeight.bold)),
+        centerTitle: true,
+        iconTheme: const IconThemeData(color: _C.ink),
+        title: Text('Detail Booking', style: _t(18, FontWeight.w800, letterSpacing: -0.2)),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Info Layanan
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFFCF7),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
-                ],
+            _buildServiceCard(),
+            const SizedBox(height: 32),
+            _buildLabel('Pilih Barber'),
+            const SizedBox(height: 14),
+            _buildBarbers(),
+            const SizedBox(height: 28),
+            _buildLabel('Jadwal Kedatangan'),
+            const SizedBox(height: 14),
+            _buildSchedule(),
+            const SizedBox(height: 28),
+            _buildLabel('Metode Pembayaran'),
+            const SizedBox(height: 14),
+            _buildPayment(),
+          ],
+        ),
+      ),
+      bottomNavigationBar: _buildSubmitBar(),
+    );
+  }
+
+  Widget _buildLabel(String text) {
+    return Text(text, style: _t(17, FontWeight.w800, letterSpacing: -0.3));
+  }
+
+  // ── Info layanan ──
+  Widget _buildServiceCard() {
+    final s = widget.service;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: _C.paper,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: _C.beige, width: 1),
+        boxShadow: _softShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: _C.ink,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Icon(Icons.content_cut, color: _C.cream, size: 24),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.service['name'],
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF241A14)),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  (s['name'] ?? 'Service').toString(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: _t(22, FontWeight.w800, height: 1.2, letterSpacing: -0.4),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            (s['description'] ?? 'Tidak ada deskripsi').toString(),
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: _t(13, FontWeight.w400, color: _C.muted, height: 1.5),
+          ),
+          const SizedBox(height: 20),
+          Container(height: 1, color: _C.beige),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Rp ${_formatPrice(s['price'])}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _t(20, FontWeight.w800, color: _C.mocha),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: _C.cream,
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.schedule_rounded, size: 15, color: _C.mocha),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${s['duration']} Menit',
+                      style: _t(12, FontWeight.w700, color: _C.mocha),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Pilih barber ──
+  Widget _buildBarbers() {
+    return FutureBuilder<List<dynamic>>(
+      future: _barbersFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return SizedBox(
+            height: 132,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              clipBehavior: Clip.none,
+              itemCount: 4,
+              itemBuilder: (_, __) => Container(
+                width: 100,
+                margin: const EdgeInsets.only(right: 14),
+                decoration: BoxDecoration(
+                  color: _C.beige.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+              ),
+            ),
+          );
+        }
+        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: _C.paper,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: _C.beige),
+            ),
+            child: Text(
+              'Tidak ada barber tersedia.',
+              style: _t(13, FontWeight.w500, color: _C.mocha),
+            ),
+          );
+        }
+
+        final barbers = snapshot.data!;
+
+        return SizedBox(
+          height: 136,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            clipBehavior: Clip.none,
+            itemCount: barbers.length,
+            itemBuilder: (context, index) {
+              final barber = barbers[index];
+              final int? barberId = _barberUserId(barber);
+              final isSelected = barberId != null && _selectedBarberId == barberId;
+              final photo = barber['photoUrl'];
+
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (barberId == null) {
+                    _showError('Data barber tidak memiliki ID yang valid.');
+                    return;
+                  }
+                  setState(() {
+                    _selectedBarberId = barberId;
+                  });
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  width: 100,
+                  margin: const EdgeInsets.only(right: 14),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: isSelected ? _C.ink : _C.paper,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: isSelected ? _C.ink : _C.beige,
+                      width: 1,
+                    ),
+                    boxShadow: isSelected ? _darkShadow : _softShadow,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    widget.service['description'] ?? 'Tidak ada deskripsi',
-                    style: const TextStyle(color: Colors.grey, fontSize: 14),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        'Rp ${widget.service['price']}',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF6D4C41)),
+                      Container(
+                        width: 60,
+                        height: 60,
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isSelected ? _C.beige : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                        child: ClipOval(
+                          child: (photo != null && photo.toString().isNotEmpty)
+                              ? Image.network(
+                                  photo.toString(),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => _avatarFallback(isSelected),
+                                )
+                              : _avatarFallback(isSelected),
+                        ),
                       ),
+                      const SizedBox(height: 10),
                       Text(
-                        '${widget.service['duration']} Menit',
-                        style: const TextStyle(fontSize: 14, color: Colors.grey),
+                        (barber['name'] ?? 'Barber').toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: _t(
+                          12,
+                          FontWeight.w700,
+                          color: isSelected ? _C.paper : _C.ink,
+                        ),
                       ),
                     ],
                   ),
-                ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _avatarFallback(bool isSelected) {
+    return Container(
+      color: isSelected ? _C.beige : _C.cream,
+      alignment: Alignment.center,
+      child: Icon(Icons.person_rounded, color: isSelected ? _C.ink : _C.mocha, size: 30),
+    );
+  }
+
+  // ── Tanggal & jam ──
+  Widget _buildSchedule() {
+    final dateText = _selectedDate == null
+        ? 'Pilih Tanggal'
+        : '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}';
+    final timeText = _selectedTime == null ? 'Pilih Jam' : _selectedTime!.format(context);
+
+    return Row(
+      children: [
+        Expanded(
+          child: _scheduleCard(
+            icon: Icons.calendar_month_rounded,
+            caption: 'Tanggal',
+            value: dateText,
+            filled: _selectedDate != null,
+            onTap: _pickDate,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: _scheduleCard(
+            icon: Icons.access_time_rounded,
+            caption: 'Jam',
+            value: timeText,
+            filled: _selectedTime != null,
+            onTap: _pickTime,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _scheduleCard({
+    required IconData icon,
+    required String caption,
+    required String value,
+    required bool filled,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: _C.paper,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: filled ? _C.ink : _C.beige, width: filled ? 1.4 : 1),
+          boxShadow: _softShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: filled ? _C.ink : _C.cream,
+                shape: BoxShape.circle,
               ),
+              child: Icon(icon, size: 20, color: filled ? _C.cream : _C.mocha),
             ),
-            const SizedBox(height: 24),
-
-            // Pilih Barber (UI LINGKARAN)
-            const Text('Pilih Barber', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF241A14))),
-            const SizedBox(height: 12),
-            FutureBuilder<List<dynamic>>(
-              future: _barbersFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                  return const Text('Tidak ada barber tersedia.', style: TextStyle(color: Colors.grey));
-                }
-                
-                return SizedBox(
-                  height: 100,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: snapshot.data!.length,
-                    itemBuilder: (context, index) {
-                      final barber = snapshot.data![index];
-                      final isSelected = _selectedBarberId == barber['userId'];
-                      
-                      // PAKSA PEMILIHAN DENGAN MATERIAL + INKWELL
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 16),
-                        child: Material(
-                          color: isSelected ? const Color(0xFF241A14) : const Color(0xFFFFFCF7),
-                          borderRadius: BorderRadius.circular(12),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () {
-                              setState(() {
-                                _selectedBarberId = barber['userId'];
-                              });
-                            },
-                            child: Container(
-                              width: 80,
-                              padding: const EdgeInsets.all(8),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  CircleAvatar(
-                                    radius: 24,
-                                    backgroundColor: isSelected ? Colors.white : Colors.grey[300],
-                                    child: Icon(Icons.person, color: isSelected ? const Color(0xFF241A14) : Colors.grey),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    barber['name'],
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12, 
-                                      fontWeight: FontWeight.bold,
-                                      color: isSelected ? Colors.white : const Color(0xFF241A14),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
+            const SizedBox(height: 14),
+            Text(caption, style: _t(11, FontWeight.w500, color: _C.muted)),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _t(14, FontWeight.w700, color: filled ? _C.ink : _C.muted),
             ),
-            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
 
-            // Pilih Tanggal & Jam
-            const Text('Jadwal Kedatangan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF241A14))),
-            const SizedBox(height: 12),
+  // ── Pembayaran ──
+  Widget _buildPayment() {
+    return Row(
+      children: [
+        Expanded(
+          child: _paymentCard(
+            value: 'cash',
+            title: 'Cash',
+            subtitle: 'Bayar di tempat',
+            icon: Icons.payments_outlined,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: _paymentCard(
+            value: 'transfer',
+            title: 'Transfer',
+            subtitle: 'Via bank',
+            icon: Icons.account_balance_outlined,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _paymentCard({
+    required String value,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+  }) {
+    final selected = _paymentMethod == value;
+    return GestureDetector(
+      onTap: () => setState(() => _paymentMethod = value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: selected ? _C.ink : _C.paper,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? _C.ink : _C.beige, width: 1),
+          boxShadow: selected ? _darkShadow : _softShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: _pickDate,
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFFCF7),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.calendar_today, color: Colors.grey, size: 20),
-                          const SizedBox(width: 8),
-                          Text(
-                            _selectedDate == null ? 'Pilih Tanggal' : '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}',
-                            style: TextStyle(color: _selectedDate == null ? Colors.grey : const Color(0xFF241A14)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: _pickTime,
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFFCF7),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.access_time, color: Colors.grey, size: 20),
-                          const SizedBox(width: 8),
-                          Text(
-                            _selectedTime == null ? 'Pilih Jam' : _selectedTime!.format(context),
-                            style: TextStyle(color: _selectedTime == null ? Colors.grey : const Color(0xFF241A14)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                Icon(icon, size: 24, color: selected ? _C.beige : _C.mocha),
+                Icon(
+                  selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  size: 20,
+                  color: selected ? _C.beige : _C.beige,
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-
-            // Pilih Metode Pembayaran
-            const Text('Metode Pembayaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF241A14))),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: RadioListTile<String>(
-                    title: const Text('Cash'),
-                    value: 'cash',
-                    groupValue: _paymentMethod,
-                    onChanged: (val) => setState(() => _paymentMethod = val!),
-                    activeColor: const Color(0xFF241A14),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-                Expanded(
-                  child: RadioListTile<String>(
-                    title: const Text('Transfer'),
-                    value: 'transfer',
-                    groupValue: _paymentMethod,
-                    onChanged: (val) => setState(() => _paymentMethod = val!),
-                    activeColor: const Color(0xFF241A14),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-              ],
+            const SizedBox(height: 14),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _t(14, FontWeight.w700, color: selected ? _C.paper : _C.ink),
             ),
-            const SizedBox(height: 40),
-
-            // Tombol Submit
-            SizedBox(
-              width: double.infinity,
-              height: 55,
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : _submitBooking,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF241A14),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: _isLoading 
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('Konfirmasi Booking', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _t(
+                11,
+                FontWeight.w400,
+                color: selected ? const Color(0xB3FFFCF7) : _C.muted,
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  // ── Tombol konfirmasi (fixed di bawah) ──
+  Widget _buildSubmitBar() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+      decoration: const BoxDecoration(color: _C.cream),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 16),
+        child: Container(
+          width: double.infinity,
+          height: 60,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [
+              BoxShadow(color: Color(0x66241A14), blurRadius: 28, offset: Offset(0, 14)),
+            ],
+          ),
+          child: ElevatedButton(
+            onPressed: _isLoading ? null : _submitBooking,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _C.ink,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: _C.ink,
+              disabledForegroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            ),
+            child: _isLoading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Konfirmasi Booking',
+                        style: _t(16, FontWeight.w700, color: Colors.white),
+                      ),
+                      const SizedBox(width: 10),
+                      const Icon(Icons.arrow_forward_rounded, size: 20),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
