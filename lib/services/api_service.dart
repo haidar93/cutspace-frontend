@@ -251,4 +251,25 @@ class ApiService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
   }
+
+    // 14. Update Profil (Nama & No HP)
+  static Future<Map<String, dynamic>> updateProfile({
+    required String token,
+    required String name,
+    required String phone,
+  }) async {
+    try {
+      final response = await http.put(
+        Uri.parse('$baseUrl/auth/me'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({'name': name, 'phone': phone}),
+      );
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'message': 'Terjadi kesalahan koneksi: $e'};
+    }
+  }
 }
