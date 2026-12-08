@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -146,6 +147,36 @@ class _BookingScreenState extends State<BookingScreen> {
       return;
     }
 
+    // 4. Transfer: tampilkan instruksi pembayaran dulu.
+    //    Cash: langsung proses booking.
+    if (_paymentMethod == 'transfer') {
+      final paid = await _showPaymentSheet();
+      if (paid != true || !mounted) return; // dibatalkan
+    }
+
+    await _processBooking(barberId: barberId, date: date, time: time);
+  }
+
+  Future<bool?> _showPaymentSheet() {
+    return showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.92,
+      ),
+      builder: (sheetContext) => _PaymentSheet(
+        amountText: 'Rp ${_formatPrice(widget.service['price'])}',
+      ),
+    );
+  }
+
+  // Logika pembuatan booking (API tidak diubah)
+  Future<void> _processBooking({
+    required int barberId,
+    required DateTime date,
+    required TimeOfDay time,
+  }) async {
     setState(() {
       _isLoading = true;
     });
@@ -182,10 +213,11 @@ class _BookingScreenState extends State<BookingScreen> {
               backgroundColor: Colors.green,
             ),
           );
-          Navigator.pop(context);
+          // Kembali ke Home (halaman pertama)
+          Navigator.of(context).popUntil((route) => route.isFirst);
         }
-            } else {
-        // TAMPILKAN ERROR DETAIL DARI BACKEND
+      } else {
+        // Tampilkan error detail dari backend
         _showError('${response['message'] ?? 'Booking gagal'}\nDetail: $response');
       }
     } catch (e) {
@@ -680,6 +712,391 @@ class _BookingScreenState extends State<BookingScreen> {
                     ],
                   ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ─────────────────────────────────────────────
+///  Bottom Sheet · Instruksi Pembayaran (simulasi)
+/// ─────────────────────────────────────────────
+class _PaymentSheet extends StatefulWidget {
+  final String amountText;
+
+  const _PaymentSheet({required this.amountText});
+
+  @override
+  State<_PaymentSheet> createState() => _PaymentSheetState();
+}
+
+class _PaymentSheetState extends State<_PaymentSheet> {
+  static const String _accountNumber = '123-456-789';
+  static const String _accountName = 'CUTSPACE';
+
+  bool _showQris = false;
+  bool _copied = false;
+
+  Future<void> _copyAccount() async {
+    await Clipboard.setData(ClipboardData(text: _accountNumber.replaceAll('-', '')));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    await Future.delayed(const Duration(seconds: 2));
+    if (mounted) setState(() => _copied = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: _C.cream,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Handle
+              Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: _C.beige,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Flexible(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildTitle(),
+                      const SizedBox(height: 20),
+                      _buildAmountCard(),
+                      const SizedBox(height: 20),
+                      _buildMethodToggle(),
+                      const SizedBox(height: 14),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        child: _showQris
+                            ? KeyedSubtree(key: const ValueKey('qris'), child: _buildQrisPanel())
+                            : KeyedSubtree(key: const ValueKey('bank'), child: _buildBankPanel()),
+                      ),
+                      const SizedBox(height: 14),
+                      _buildNote(),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              _buildConfirmButton(),
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text('Batal', style: _t(14, FontWeight.w700, color: _C.mocha)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTitle() {
+    return Row(
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: _C.ink,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Icon(Icons.account_balance_wallet_outlined, color: _C.cream, size: 24),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Instruksi Pembayaran',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _t(20, FontWeight.w800, letterSpacing: -0.4),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Selesaikan pembayaran, lalu konfirmasi.',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _t(12, FontWeight.w400, color: _C.muted),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAmountCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF3A2B22), _C.ink],
+        ),
+        boxShadow: _darkShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Total Pembayaran',
+            style: _t(13, FontWeight.w500, color: const Color(0xCCFFFCF7)),
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              widget.amountText,
+              style: _t(34, FontWeight.w800, color: _C.paper, letterSpacing: -1, height: 1.1),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMethodToggle() {
+    Widget option(String label, IconData icon, bool selected, VoidCallback onTap) {
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: selected ? _C.ink : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: selected ? _C.cream : _C.mocha),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _t(13, FontWeight.w700, color: selected ? _C.paper : _C.mocha),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: _C.paper,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _C.beige),
+      ),
+      child: Row(
+        children: [
+          option('Transfer BCA', Icons.account_balance_outlined, !_showQris,
+              () => setState(() => _showQris = false)),
+          option('QRIS', Icons.qr_code_2_rounded, _showQris,
+              () => setState(() => _showQris = true)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBankPanel() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: _C.paper,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _C.beige),
+        boxShadow: _softShadow,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: _C.cream,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _C.beige),
+            ),
+            alignment: Alignment.center,
+            child: Text('BCA', style: _t(14, FontWeight.w800, color: _C.mocha, letterSpacing: 0.5)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Nomor Rekening', style: _t(11, FontWeight.w500, color: _C.muted)),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _accountNumber,
+                    style: _t(20, FontWeight.w800, letterSpacing: 1),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text('a.n $_accountName', style: _t(12, FontWeight.w600, color: _C.mocha)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Material(
+            color: _copied ? _C.ink : _C.cream,
+            borderRadius: BorderRadius.circular(30),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(30),
+              onTap: _copyAccount,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _copied ? Icons.check_rounded : Icons.copy_rounded,
+                      size: 15,
+                      color: _copied ? _C.cream : _C.mocha,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _copied ? 'Tersalin' : 'Salin',
+                      style: _t(12, FontWeight.w700, color: _copied ? _C.cream : _C.mocha),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQrisPanel() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: _C.paper,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _C.beige),
+        boxShadow: _softShadow,
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 190,
+            height: 190,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _C.beige, width: 1.5),
+            ),
+            alignment: Alignment.center,
+            child: const Icon(Icons.qr_code_2_rounded, size: 158, color: _C.ink),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Scan dengan e-wallet atau m-banking',
+            textAlign: TextAlign.center,
+            style: _t(12, FontWeight.w600, color: _C.mocha),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: _C.cream,
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: Text('QRIS contoh (placeholder)', style: _t(10, FontWeight.w700, color: _C.muted)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNote() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _C.beige.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline_rounded, size: 16, color: _C.mocha),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Ini simulasi pembayaran. Tidak ada dana yang benar-benar ditransfer. '
+              'Setelah menekan tombol di bawah, booking akan dikirim dan menunggu konfirmasi Admin.',
+              style: _t(11, FontWeight.w500, color: _C.mocha, height: 1.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConfirmButton() {
+    return Container(
+      width: double.infinity,
+      height: 58,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(color: Color(0x66241A14), blurRadius: 26, offset: Offset(0, 12)),
+        ],
+      ),
+      child: ElevatedButton(
+        onPressed: () => Navigator.pop(context, true),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _C.ink,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.check_circle_outline_rounded, size: 20),
+            const SizedBox(width: 10),
+            Text('Saya Sudah Bayar', style: _t(16, FontWeight.w700, color: Colors.white)),
+          ],
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/api_service.dart';
 import 'all_barbers_screen.dart';
 import 'booking_screen.dart';
@@ -35,12 +36,30 @@ class CustomerHomeScreen extends StatefulWidget {
 class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   late Future<List<dynamic>> _servicesFuture;
   late Future<List<dynamic>> _barbersFuture;
+  String _userName = 'Customer'; 
+  String? _avatarUrl; // Variabel untuk menyimpan URL Foto Profil
 
   @override
   void initState() {
     super.initState();
     _servicesFuture = ApiService.getServices();
     _barbersFuture = ApiService.getBarbers();
+    _loadUserData(); // Ambil nama & foto user
+  }
+
+  // ── FUNGSI AMBIL NAMA & FOTO USER ──
+  Future<void> _loadUserData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+    if (token != null) {
+      final res = await ApiService.getMe(token: token);
+      if (res['data'] != null) {
+        setState(() {
+          _userName = res['data']['name'] ?? 'Customer';
+          _avatarUrl = res['data']['avatarUrl']; // Ambil link foto dari database
+        });
+      }
+    }
   }
 
   // ── NAVIGASI ──
@@ -70,7 +89,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     } else if (lowerName.contains('shaving') || lowerName.contains('kumis') || lowerName.contains('jenggot')) {
       return 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?q=80&w=500&auto=format&fit=crop';
     }
-    return 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?q=80&w=500&auto=format&fit=crop'; // Default
+    return 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?q=80&w=500&auto=format&fit=crop'; 
   }
 
   @override
@@ -96,7 +115,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Text('Good Morning,\nAlex!', style: _t(32, FontWeight.w800, height: 1.1)),
+                    Text('Good Morning,\n$_userName!', style: _t(32, FontWeight.w800, height: 1.1)),
                     const SizedBox(height: 8),
                     Text('Ready for a fresh new look?', style: _t(14, FontWeight.w400, color: Colors.grey)),
                   ],
@@ -112,10 +131,17 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                       shape: BoxShape.circle,
                       border: Border.all(color: _C.ink, width: 2),
                     ),
-                    child: const CircleAvatar(
+                    child: CircleAvatar(
                       radius: 24,
                       backgroundColor: Colors.transparent,
-                      child: Icon(Icons.person, color: _C.ink, size: 28),
+                      // TAMPILKAN FOTO PROFIL DARI CLOUDINARY (JIKA ADA)
+                      backgroundImage: (_avatarUrl != null && _avatarUrl!.isNotEmpty)
+                          ? NetworkImage(_avatarUrl!)
+                          : null,
+                      // JIKA BELUM ADA FOTO, TAMPILKAN IKON ORANG
+                      child: (_avatarUrl == null || _avatarUrl!.isEmpty)
+                          ? const Icon(Icons.person, color: _C.ink, size: 28)
+                          : null,
                     ),
                   ),
                 ),
@@ -167,7 +193,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   Text('Book now and get the best service.', style: _t(12, FontWeight.w400, color: Colors.white70)),
                   const SizedBox(height: 12),
                   ElevatedButton(
-                    onPressed: _openServices, // → ServicesScreen
+                    onPressed: _openServices,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _C.beige,
                       foregroundColor: _C.ink,
@@ -195,7 +221,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               children: [
                 Text('Our Services', style: _t(20, FontWeight.w800)),
                 TextButton(
-                  onPressed: _openServices, // → ServicesScreen
+                  onPressed: _openServices,
                   child: Text('See All', style: _t(14, FontWeight.bold, color: _C.mocha)),
                 ),
               ],
@@ -213,7 +239,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                 }
 
                 return SizedBox(
-                  height: 184, // Lebih tinggi untuk foto
+                  height: 184,
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     itemCount: snapshot.data!.length,
@@ -239,7 +265,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // FOTO LAYANAN
                               ClipRRect(
                                 borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
                                 child: Image.network(
@@ -294,7 +319,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               children: [
                 Text('Our Barbers', style: _t(20, FontWeight.w800)),
                 TextButton(
-                  onPressed: _openAllBarbers, // → AllBarbersScreen
+                  onPressed: _openAllBarbers,
                   child: Text('See All', style: _t(14, FontWeight.bold, color: _C.mocha)),
                 ),
               ],
@@ -333,7 +358,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // FOTO BARBER
                             ClipRRect(
                               borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
                               child: (photoUrl != null && photoUrl.toString().isNotEmpty)

@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart'; // <-- TAMBAHKAN INI
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
@@ -161,7 +163,6 @@ class ApiService {
     }
   }
 
-    // 9. Tambah Layanan (Admin)
   static Future<Map<String, dynamic>> createService({
     required String token,
     required String name,
@@ -189,7 +190,6 @@ class ApiService {
     }
   }
 
-    // 10. Ambil Jadwal Barber
   static Future<List<dynamic>> getMySchedule({required String token}) async {
     try {
       final response = await http.get(
@@ -209,7 +209,6 @@ class ApiService {
     }
   }
 
-  // 11. Update Status Pengerjaan (Barber)
   static Future<Map<String, dynamic>> updateJobStatus({
     required String token,
     required int bookingId,
@@ -230,7 +229,6 @@ class ApiService {
     }
   }
 
-    // 12. Ambil Profil (Me)
   static Future<Map<String, dynamic>> getMe({required String token}) async {
     try {
       final response = await http.get(
@@ -246,13 +244,11 @@ class ApiService {
     }
   }
 
-  // 13. Logout (Hapus Token Lokal)
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
   }
 
-    // 14. Update Profil (Nama & No HP)
   static Future<Map<String, dynamic>> updateProfile({
     required String token,
     required String name,
@@ -266,6 +262,57 @@ class ApiService {
           'Authorization': 'Bearer $token',
         },
         body: jsonEncode({'name': name, 'phone': phone}),
+      );
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'message': 'Terjadi kesalahan koneksi: $e'};
+    }
+  }
+
+  // FUNGSI UPLOAD AVATAR (FIXED WITH CONTENT TYPE)
+  static Future<Map<String, dynamic>> uploadAvatar({
+    required String token,
+    required Uint8List imageBytes,
+    required String fileName,
+  }) async {
+    try {
+      var request = http.MultipartRequest(
+        'PUT',
+        Uri.parse('$baseUrl/auth/avatar'),
+      );
+      request.headers['Authorization'] = 'Bearer $token';
+      
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'avatar',
+          imageBytes,
+          filename: fileName,
+          contentType: MediaType('image', 'jpeg'), // <-- TAMBAHKAN INI
+        ),
+      );
+
+      var response = await request.send();
+      var responseData = await response.stream.bytesToString();
+      print("RESPONSE UPLOAD: $responseData"); // Untuk debugging
+      return jsonDecode(responseData);
+    } catch (e) {
+      print("ERROR UPLOAD: $e");
+      return {'message': 'Terjadi kesalahan upload: $e'};
+    }
+  }
+
+    // 16. Batalkan Booking (Customer)
+  static Future<Map<String, dynamic>> cancelBooking({
+    required String token,
+    required int bookingId,
+  }) async {
+    try {
+      final response = await http.patch(
+        Uri.parse('$baseUrl/bookings/$bookingId/cancel'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
       );
       return jsonDecode(response.body);
     } catch (e) {
