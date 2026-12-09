@@ -1,11 +1,33 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
-import 'package:http_parser/http_parser.dart'; // <-- TAMBAHKAN INI
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
   static const String baseUrl = 'http://localhost:3000/api'; 
+
+  // Helper untuk membaca JSON dengan format apapun (Array atau Object)
+  static List<dynamic> _parseListResponse(String responseBody) {
+    final decoded = jsonDecode(responseBody);
+
+    // Format 1: Array langsung [...]
+    if (decoded is List) {
+      return decoded;
+    }
+
+    // Format 2: Object {"data": [...]}
+    if (decoded is Map<String, dynamic>) {
+      final data = decoded['data'];
+      if (data is List) return data;
+      
+      // Format 3: Object {"services": [...]} atau {"barbers": [...]}
+      if (decoded['services'] is List) return decoded['services'];
+      if (decoded['barbers'] is List) return decoded['barbers'];
+    }
+
+    return [];
+  }
 
   static Future<Map<String, dynamic>> register({
     required String name,
@@ -51,28 +73,44 @@ class ApiService {
     }
   }
 
+  // UPDATE: getServices dengan parser JSON yang lebih pintar
   static Future<List<dynamic>> getServices() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/services?active=true'));
+      final response = await http.get(
+        Uri.parse('$baseUrl/services?active=true'),
+        headers: {'Accept': 'application/json'},
+      );
+
+      print('SERVICES STATUS: ${response.statusCode}');
+      print('SERVICES BODY: ${response.body}');
+
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data['data'] ?? [];
+        return _parseListResponse(response.body);
       }
       return [];
     } catch (e) {
+      print('GET SERVICES ERROR: $e');
       return [];
     }
   }
 
+  // UPDATE: getBarbers dengan parser JSON yang lebih pintar
   static Future<List<dynamic>> getBarbers() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/barbers'));
+      final response = await http.get(
+        Uri.parse('$baseUrl/barbers'),
+        headers: {'Accept': 'application/json'},
+      );
+
+      print('BARBERS STATUS: ${response.statusCode}');
+      print('BARBERS BODY: ${response.body}');
+
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data['data'] ?? [];
+        return _parseListResponse(response.body);
       }
       return [];
     } catch (e) {
+      print('GET BARBERS ERROR: $e');
       return [];
     }
   }
@@ -115,8 +153,7 @@ class ApiService {
         },
       );
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data['data'] ?? [];
+        return _parseListResponse(response.body);
       }
       return [];
     } catch (e) {
@@ -134,8 +171,7 @@ class ApiService {
         },
       );
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data['data'] ?? [];
+        return _parseListResponse(response.body);
       }
       return [];
     } catch (e) {
@@ -200,8 +236,7 @@ class ApiService {
         },
       );
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data['data'] ?? [];
+        return _parseListResponse(response.body);
       }
       return [];
     } catch (e) {
@@ -269,7 +304,6 @@ class ApiService {
     }
   }
 
-  // FUNGSI UPLOAD AVATAR (FIXED WITH CONTENT TYPE)
   static Future<Map<String, dynamic>> uploadAvatar({
     required String token,
     required Uint8List imageBytes,
@@ -287,13 +321,13 @@ class ApiService {
           'avatar',
           imageBytes,
           filename: fileName,
-          contentType: MediaType('image', 'jpeg'), // <-- TAMBAHKAN INI
+          contentType: MediaType('image', 'jpeg'),
         ),
       );
 
       var response = await request.send();
       var responseData = await response.stream.bytesToString();
-      print("RESPONSE UPLOAD: $responseData"); // Untuk debugging
+      print("RESPONSE UPLOAD: $responseData");
       return jsonDecode(responseData);
     } catch (e) {
       print("ERROR UPLOAD: $e");
@@ -301,7 +335,6 @@ class ApiService {
     }
   }
 
-    // 16. Batalkan Booking (Customer)
   static Future<Map<String, dynamic>> cancelBooking({
     required String token,
     required int bookingId,

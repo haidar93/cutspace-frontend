@@ -137,7 +137,13 @@ class _AllBarbersScreenState extends State<AllBarbersScreen> {
     final rating = (barber['rating'] ?? '4.9').toString();
 
     return GestureDetector(
-      onTap: () => _showBarberSheet(barber),
+      // LANGSUNG KE SERVICES SCREEN SAAT CARD DIKLIK
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const ServicesScreen()),
+        );
+      },
       child: Container(
         decoration: BoxDecoration(
           color: _C.paper,
@@ -176,115 +182,6 @@ class _AllBarbersScreenState extends State<AllBarbersScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  void _showBarberSheet(dynamic barber) {
-    final rating = (barber['rating'] ?? '4.9').toString();
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (sheetContext) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: _C.cream,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: _C.beige,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  ClipOval(
-                    child: SizedBox(
-                      width: 104,
-                      height: 104,
-                      child: _photo(barber, height: 104),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    (barber['name'] ?? 'Barber').toString(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: _t(22, FontWeight.w800, letterSpacing: -0.4),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.star_rounded, color: _C.gold, size: 20),
-                      const SizedBox(width: 4),
-                      Text(rating, style: _t(14, FontWeight.w700, color: _C.mocha)),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    width: double.infinity,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x40241A14),
-                          blurRadius: 22,
-                          offset: Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const ServicesScreen()),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _C.ink,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              'Pilih Layanan',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _t(15, FontWeight.w700, color: Colors.white),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.arrow_forward_rounded, size: 18),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 
